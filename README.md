@@ -127,3 +127,24 @@ sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}
 
 Pour avoir l'IP sur laquelle faire les appels pour les tests.
 Quand on montera le docker compose, sera hardcodé
+
+
+# Stack locale (test du front)
+
+Prérequis : Docker démarré. Lance MariaDB, Mailpit (SMTP de test avec STARTTLS) et le back sur `http://localhost:5000`.
+
+```sh
+cd ~/santa/santa-webapp-back
+docker compose -f compose.local.yaml up --build -d
+docker compose -f compose.local.yaml logs -f back   # attendre "Running on http://127.0.0.1:5000", puis Ctrl+C
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5000/api/myprofile   # attendu : 401
+
+# Front (toujours via http://localhost:5173, jamais 127.0.0.1 : cookies + CORS)
+cd ~/santa/santa-webapp-front
+npm install
+npm run dev:local
+```
+
+- Mails (vérification de compte, invitations, reset) : http://localhost:8025
+- Arrêt : `docker compose -f compose.local.yaml down` (garde la base)
+- Remise à zéro : `docker compose -f compose.local.yaml down -v`

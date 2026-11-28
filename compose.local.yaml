@@ -1,0 +1,64 @@
+# Local development stack only (never used by CapRover).
+# Usage: docker compose -f compose.local.yaml up --build -d
+name: santa-local
+
+services:
+  db:
+    image: docker.io/library/mariadb:11.8
+    environment:
+      MARIADB_ROOT_PASSWORD: santa-local-root
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - santa-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  mail:
+    image: docker.io/axllent/mailpit:latest
+    environment:
+      MP_SMTP_TLS_CERT: "sans:localhost"
+      MP_SMTP_TLS_KEY: "sans:localhost"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  back:
+    build: .
+    # SERVER_DEBUG=True requires SERVER_HOST=127.0.0.1 (backend.py l.54), so the
+    # container shares the host network to be reachable from the browser.
+    network_mode: host
+    depends_on:
+      db:
+        condition: service_healthy
+      mail:
+        condition: service_started
+    environment:
+      DB_USERNAME: root
+      DB_PASSWORD: santa-local-root
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_NAME: santa
+      SERVER_HOST: 127.0.0.1
+      SERVER_PORT: "5000"
+      SERVER_DEBUG: "True"
+      TRUSTED_PROXY_COUNT: "0"
+      RATE_LIMIT_ENABLED: "False"
+      CORS_HOST: localhost:5173
+      MAX_INACTIVITY: "365"
+      INACTIVITY_CHECK: "86400"
+      MAIL_SERVER: 127.0.0.1
+      MAIL_PORT: "1025"
+      MAIL_USER: santa@localhost
+      MAIL_PASSWORD: local
+      MAIL_NAME: Santa Zapy (local)
+      SECRET_KEY: local-dev-secret-key-not-for-production-0001
+      USER_PEPPER: local-dev-user-pepper-not-for-prod-01
+      GROUP_PEPPER: local-dev-group-pepper-not-for-prod-1
+
+volumes:
+  santa-db:
