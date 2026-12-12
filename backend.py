@@ -207,28 +207,25 @@ class User(UserMixin, db.Model):
     surname = db.Column(db.String(100))
     login = db.Column(db.String(100), unique=True)
     hashed_and_peppered_password = db.Column(db.LargeBinary)
-    birthdate = db.Column(db.Date())
     email_address = db.Column(db.String(100), unique=True)
     creation_date = db.Column(db.DateTime)
     last_login = db.Column(db.DateTime)
     email_verified = db.Column(db.Boolean, nullable=False, default=False)
 
-    def __init__(self,first_name, surname, login, password, birthdate, email_address, email_verified=False):
+    def __init__(self,first_name, surname, login, password, email_address, email_verified=False):
         self.first_name = first_name
         self.surname = surname
         self.login = login
         self.hashed_and_peppered_password = hash_secret(password, USER_HMAC_KEY)
-        self.birthdate = birthdate
         self.email_address = email_address
         self.creation_date = datetime.now()
         self.last_login = datetime.now()
         self.email_verified = email_verified
 
-    def update(self,first_name, surname, login, birthdate, email_address):
+    def update(self,first_name, surname, login, email_address):
         self.first_name = first_name
         self.surname = surname
         self.login = login
-        self.birthdate = birthdate
         self.email_address = email_address
 
 
@@ -455,8 +452,7 @@ def invalidate_reset_tokens(user_id):
 
 def string_to_date(datestring):
     try:
-        birthdate = datetime.strptime(datestring, '%d/%m/%Y')
-        return birthdate
+        return datetime.strptime(datestring, '%d/%m/%Y')
     except ValueError:
         return "Incorrect date format"   
 
@@ -843,13 +839,10 @@ def signup():
     if dbentry_email != None:
         return "Email already used"
 
-    birthdate = string_to_date(signup_request['birthdate'])
-    if birthdate == "Incorrect date format":
-        return "Incorrect date format"
     if not clean_email:
         return 'Incorrect email format'
 
-    user = User(signup_request['first_name'], signup_request['surname'], signup_request['login'], signup_request['password'], birthdate, clean_email, email_verified=invitation is not None)
+    user = User(signup_request['first_name'], signup_request['surname'], signup_request['login'], signup_request['password'], clean_email, email_verified=invitation is not None)
     db.session.add(user)
     try:
         db.session.commit()
@@ -1113,15 +1106,11 @@ def changeprofile():
     if db.session.query(User).filter(User.login == req['login'], User.id != user.id).first() is not None:
         return "Login already used"
 
-    if req['birthdate'] == "":
-        birthdate = user.birthdate
-    else:
-        birthdate = string_to_date(req['birthdate'])
     if req['email_address'] == "":
         new_email = user.email_address
     else:
         new_email = sanitize_email(req['email_address'])
-    if birthdate == "Incorrect date format" or not new_email:
+    if not new_email:
         return "Incorrect format"
 
     email_changed = new_email != user.email_address
@@ -1129,7 +1118,7 @@ def changeprofile():
         return "Email already used"
 
     # The current email is kept until the new one is confirmed
-    user.update(req['first_name'], req['surname'], req['login'], birthdate, user.email_address)
+    user.update(req['first_name'], req['surname'], req['login'], user.email_address)
 
     if not email_changed:
         try:
@@ -1165,7 +1154,6 @@ def profile(userid):
         "first_name": dbentry.first_name,
         "surname": dbentry.surname,
         "login": dbentry.login,
-        "birthdate": date_to_string(dbentry.birthdate),
         "email_address": dbentry.email_address if is_self else "",
     }
     return jsonify(record)
