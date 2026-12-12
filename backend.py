@@ -102,6 +102,9 @@ db_url = URL.create(
 )
 app.config['SQLALCHEMY_DATABASE_URI'] = db_url.render_as_string(hide_password=False)
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+# Pooled connections can be dropped while idle (MariaDB wait_timeout, Docker/overlay network idle timeout):
+# ping before use and recycle well before either limit so the first request after idling does not fail.
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True, 'pool_recycle': 280}
 app.config['SECRET_KEY'] = SECRET_KEY
 app.config['MAX_CONTENT_LENGTH'] = 1024 * 1024
 
